@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model IspPlatform {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model StepTemplate {
+  id                       Int      @id @default(autoincrement())
+  title                    String
+  description              String?
+  sortOrder                Int      @default(0)
+  active                   Boolean  @default(true)
+  platformScope            String?
+  requiresSmartOlt         Boolean  @default(false)
+  requiresRegistroMercantil Boolean @default(false)
+  createdAt                DateTime @default(now())
+}
+
+model ClientInstallation {
+  id                   Int           @id @default(autoincrement())
+  businessName         String
+  contactName          String
+  phone                String
+  email                String?
+  serviceType          String        @default("Bot + Mensajería")
+  ispPlatform          String        @default("WispHub")
+  hasSmartOlt          Boolean       @default(false)
+  hasRegistroMercantil Boolean       @default(false)
+  status               String        @default("EN_PROCESO") // EN_PROCESO | EN_SEGUIMIENTO | COMPLETADO | PAUSADO
+  followUpStage        String        @default("DIA_SIGUIENTE") // DIA_SIGUIENTE | SEMANAL | QUINCENAL | MENSUAL | COMPLETADO
+  installDate          DateTime      @default(now())
+  followUpDays         Int           @default(30)
+  nextFollowUpDate     DateTime?
+  notes                String?
+  steps                ClientStep[]
+  followUps            FollowUpLog[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+}
+
+model ClientStep {
+  id             Int                @id @default(autoincrement())
+  installationId Int
+  installation   ClientInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  completed      Boolean            @default(false)
+  completedAt    DateTime?
+  sortOrder      Int                @default(0)
+}
+
+model FollowUpLog {
+  id                Int                @id @default(autoincrement())
+  installationId    Int
+  installation      ClientInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  dayLabel          String             @default("Seguimiento")
+  stage             String?
+  messagingVerified Boolean            @default(false)
+  notes             String
+  createdAt         DateTime           @default(now())
+}
