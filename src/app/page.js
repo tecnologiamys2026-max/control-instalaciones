@@ -14,6 +14,7 @@ import {
   ListChecks,
   MessageCircle,
   PauseCircle,
+  Pencil,
   Phone,
   Plus,
   RotateCcw,
@@ -187,6 +188,9 @@ export default function HomePage() {
   const [newTemplateScope, setNewTemplateScope] = useState("");
   const [newTemplateSmartOlt, setNewTemplateSmartOlt] = useState(false);
   const [newTemplateRegMerc, setNewTemplateRegMerc] = useState(false);
+
+  const [editingTemplate, setEditingTemplate] = useState(null);
+  const [editingStep, setEditingStep] = useState(null);
 
   const [newPlatformName, setNewPlatformName] = useState("");
   const [newPlatformDesc, setNewPlatformDesc] = useState("");
@@ -533,6 +537,46 @@ export default function HomePage() {
       body: JSON.stringify({ action: "reset_defaults" }),
     });
     if (res.ok) {
+      setEditingTemplate(null);
+      await refreshData();
+    }
+  }
+
+  async function handleSaveTemplateEdit(e) {
+    e.preventDefault();
+    if (!editingTemplate || !editingTemplate.title.trim()) return;
+    const res = await fetch("/api/templates", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingTemplate.id,
+        title: editingTemplate.title.trim(),
+        description: editingTemplate.description.trim(),
+        platformScope: editingTemplate.platformScope || null,
+        requiresSmartOlt: Boolean(editingTemplate.requiresSmartOlt),
+        requiresRegistroMercantil: Boolean(editingTemplate.requiresRegistroMercantil),
+      }),
+    });
+    if (res.ok) {
+      setEditingTemplate(null);
+      await refreshData();
+    }
+  }
+
+  async function handleSaveStepEdit(e) {
+    e.preventDefault();
+    if (!editingStep || !editingStep.title.trim()) return;
+    const res = await fetch("/api/steps", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingStep.id,
+        title: editingStep.title.trim(),
+        description: editingStep.description.trim(),
+      }),
+    });
+    if (res.ok) {
+      setEditingStep(null);
       await refreshData();
     }
   }
@@ -1045,83 +1089,150 @@ export default function HomePage() {
                     </div>
 
                     <div className="space-y-2">
-                      {selectedClient.steps.map((step, index) => (
-                        <div
-                          key={step.id}
-                          className={`flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg border transition ${
-                            step.completed
-                              ? "bg-emerald-950/20 border-emerald-500/25"
-                              : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStep(step)}
-                            className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                      {selectedClient.steps.map((step, index) =>
+                        editingStep?.id === step.id ? (
+                          <form
+                            key={step.id}
+                            onSubmit={handleSaveStepEdit}
+                            className="p-3 rounded-lg bg-slate-900 border border-indigo-500/60 space-y-2"
                           >
-                            {step.completed ? (
-                              <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
-                            ) : (
-                              <Circle className="h-5 w-5 text-slate-500 shrink-0 mt-0.5" />
-                            )}
-                            <div className="min-w-0">
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-xs font-mono text-indigo-400 shrink-0">
-                                  {index + 1}.
-                                </span>
-                                <span
-                                  className={`text-sm font-medium ${
-                                    step.completed
-                                      ? "line-through text-slate-400"
-                                      : "text-slate-100"
-                                  }`}
-                                >
-                                  {step.title}
-                                </span>
-                              </div>
-                              {step.description && (
-                                <p className="text-xs text-slate-400 mt-0.5 pl-5">
-                                  {step.description}
-                                </p>
-                              )}
-                            </div>
-                          </button>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            {step.completedAt && (
-                              <span className="text-[11px] text-slate-500 hidden sm:inline mr-1">
-                                {formatDate(step.completedAt)}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-mono text-indigo-400">
+                                {index + 1}.
                               </span>
-                            )}
+                              <input
+                                type="text"
+                                required
+                                value={editingStep.title}
+                                onChange={(e) =>
+                                  setEditingStep((p) => ({
+                                    ...p,
+                                    title: e.target.value,
+                                  }))
+                                }
+                                className="flex-1 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={editingStep.description}
+                              onChange={(e) =>
+                                setEditingStep((p) => ({
+                                  ...p,
+                                  description: e.target.value,
+                                }))
+                              }
+                              placeholder="Descripción breve (opcional)"
+                              className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingStep(null)}
+                                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="submit"
+                                className="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white cursor-pointer"
+                              >
+                                Guardar
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <div
+                            key={step.id}
+                            className={`flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg border transition ${
+                              step.completed
+                                ? "bg-emerald-950/20 border-emerald-500/25"
+                                : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
+                            }`}
+                          >
                             <button
                               type="button"
-                              disabled={index === 0}
-                              onClick={() => handleMoveStep(step.id, "up")}
-                              className="p-1 text-slate-500 hover:text-slate-200 disabled:opacity-25 cursor-pointer"
-                              title="Subir paso"
+                              onClick={() => handleToggleStep(step)}
+                              className="flex items-start gap-3 text-left flex-1 min-w-0 cursor-pointer"
                             >
-                              <ArrowUp className="h-3.5 w-3.5" />
+                              {step.completed ? (
+                                <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                              ) : (
+                                <Circle className="h-5 w-5 text-slate-500 shrink-0 mt-0.5" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-xs font-mono text-indigo-400 shrink-0">
+                                    {index + 1}.
+                                  </span>
+                                  <span
+                                    className={`text-sm font-medium ${
+                                      step.completed
+                                        ? "line-through text-slate-400"
+                                        : "text-slate-100"
+                                    }`}
+                                  >
+                                    {step.title}
+                                  </span>
+                                </div>
+                                {step.description && (
+                                  <p className="text-xs text-slate-400 mt-0.5 pl-5">
+                                    {step.description}
+                                  </p>
+                                )}
+                              </div>
                             </button>
-                            <button
-                              type="button"
-                              disabled={index === selectedClient.steps.length - 1}
-                              onClick={() => handleMoveStep(step.id, "down")}
-                              className="p-1 text-slate-500 hover:text-slate-200 disabled:opacity-25 cursor-pointer"
-                              title="Bajar paso"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteStep(step.id)}
-                              className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
-                              title="Quitar paso"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {step.completedAt && (
+                                <span className="text-[11px] text-slate-500 hidden sm:inline mr-1">
+                                  {formatDate(step.completedAt)}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingStep({
+                                    id: step.id,
+                                    title: step.title,
+                                    description: step.description || "",
+                                  })
+                                }
+                                className="p-1 text-slate-500 hover:text-indigo-300 cursor-pointer"
+                                title="Editar paso"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === 0}
+                                onClick={() => handleMoveStep(step.id, "up")}
+                                className="p-1 text-slate-500 hover:text-slate-200 disabled:opacity-25 cursor-pointer"
+                                title="Subir paso"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === selectedClient.steps.length - 1}
+                                onClick={() => handleMoveStep(step.id, "down")}
+                                className="p-1 text-slate-500 hover:text-slate-200 disabled:opacity-25 cursor-pointer"
+                                title="Bajar paso"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteStep(step.id)}
+                                className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
+                                title="Quitar paso"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      )}
                     </div>
 
                     <form
@@ -1643,89 +1754,214 @@ export default function HomePage() {
             </div>
 
             <div className="space-y-2 overflow-y-auto pr-1 flex-1">
-              {templates.map((tpl, idx) => (
-                <div
-                  key={tpl.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-900/80 border border-slate-800"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleToggleTemplate(tpl)}
-                    className="flex items-start gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
+              {templates.map((tpl, idx) =>
+                editingTemplate?.id === tpl.id ? (
+                  <form
+                    key={tpl.id}
+                    onSubmit={handleSaveTemplateEdit}
+                    className="p-3.5 rounded-lg bg-slate-900 border border-indigo-500/60 space-y-2.5"
                   >
-                    {tpl.active ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />
-                    ) : (
-                      <PauseCircle className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-mono text-indigo-400">
-                          {idx + 1}.
-                        </span>
-                        <p
-                          className={`text-sm font-medium ${
-                            tpl.active
-                              ? "text-slate-100"
-                              : "text-slate-500 line-through"
-                          }`}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono text-indigo-400">
+                        {idx + 1}.
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        value={editingTemplate.title}
+                        onChange={(e) =>
+                          setEditingTemplate((p) => ({
+                            ...p,
+                            title: e.target.value,
+                          }))
+                        }
+                        placeholder="Título del paso"
+                        className="flex-1 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={editingTemplate.description}
+                      onChange={(e) =>
+                        setEditingTemplate((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
+                      }
+                      placeholder="Descripción breve (opcional)"
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                        <select
+                          value={editingTemplate.platformScope || ""}
+                          onChange={(e) =>
+                            setEditingTemplate((p) => ({
+                              ...p,
+                              platformScope: e.target.value,
+                            }))
+                          }
+                          className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-xs text-white"
                         >
-                          {tpl.title}
-                        </p>
-                        {tpl.platformScope && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                            Solo {tpl.platformScope}
+                          <option value="">Aplica a: Todas las plataformas</option>
+                          {platforms.map((p) => (
+                            <option key={p.id} value={p.name}>
+                              Solo {p.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(editingTemplate.requiresSmartOlt)}
+                            onChange={(e) =>
+                              setEditingTemplate((p) => ({
+                                ...p,
+                                requiresSmartOlt: e.target.checked,
+                              }))
+                            }
+                          />
+                          Solo SmartOLT
+                        </label>
+
+                        <label className="flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(
+                              editingTemplate.requiresRegistroMercantil
+                            )}
+                            onChange={(e) =>
+                              setEditingTemplate((p) => ({
+                                ...p,
+                                requiresRegistroMercantil: e.target.checked,
+                              }))
+                            }
+                          />
+                          Solo Reg. Mercantil
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingTemplate(null)}
+                          className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white cursor-pointer"
+                        >
+                          Guardar cambios
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <div
+                    key={tpl.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-900/80 border border-slate-800"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTemplate(tpl)}
+                      className="flex items-start gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
+                    >
+                      {tpl.active ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />
+                      ) : (
+                        <PauseCircle className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono text-indigo-400">
+                            {idx + 1}.
                           </span>
-                        )}
-                        {tpl.requiresSmartOlt && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                            Si SmartOLT
-                          </span>
-                        )}
-                        {tpl.requiresRegistroMercantil && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            Si Reg. Mercantil
-                          </span>
+                          <p
+                            className={`text-sm font-medium ${
+                              tpl.active
+                                ? "text-slate-100"
+                                : "text-slate-500 line-through"
+                            }`}
+                          >
+                            {tpl.title}
+                          </p>
+                          {tpl.platformScope && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                              Solo {tpl.platformScope}
+                            </span>
+                          )}
+                          {tpl.requiresSmartOlt && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                              Si SmartOLT
+                            </span>
+                          )}
+                          {tpl.requiresRegistroMercantil && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              Si Reg. Mercantil
+                            </span>
+                          )}
+                        </div>
+                        {tpl.description && (
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            {tpl.description}
+                          </p>
                         )}
                       </div>
-                      {tpl.description && (
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {tpl.description}
-                        </p>
-                      )}
-                    </div>
-                  </button>
+                    </button>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => handleMoveTemplate(tpl.id, "up")}
-                      className="p-1 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                      title="Subir prioridad"
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === templates.length - 1}
-                      onClick={() => handleMoveTemplate(tpl.id, "down")}
-                      className="p-1 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                      title="Bajar prioridad"
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteTemplate(tpl.id)}
-                      className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
-                      title="Eliminar de plantilla"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTemplate({
+                            id: tpl.id,
+                            title: tpl.title,
+                            description: tpl.description || "",
+                            platformScope: tpl.platformScope || "",
+                            requiresSmartOlt: Boolean(tpl.requiresSmartOlt),
+                            requiresRegistroMercantil: Boolean(
+                              tpl.requiresRegistroMercantil
+                            ),
+                          })
+                        }
+                        className="p-1 text-slate-400 hover:text-indigo-300 cursor-pointer"
+                        title="Editar paso y condición"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveTemplate(tpl.id, "up")}
+                        className="p-1 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                        title="Subir prioridad"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === templates.length - 1}
+                        onClick={() => handleMoveTemplate(tpl.id, "down")}
+                        className="p-1 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                        title="Bajar prioridad"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                        className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer"
+                        title="Eliminar de plantilla"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              )}
             </div>
 
             <form
