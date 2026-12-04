@@ -22,6 +22,7 @@ import {
   Server,
   Settings2,
   Trash2,
+  User,
   UserCheck,
   X,
 } from "lucide-react";
@@ -163,6 +164,21 @@ export default function HomePage() {
   const [showNewClient, setShowNewClient] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [showPlatformsModal, setShowPlatformsModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    businessName: "",
+    contactName: "",
+    phone: "",
+    email: "",
+    serviceType: "Bot + Mensajería",
+    ispPlatform: "WispHub",
+    hasSmartOlt: false,
+    hasRegistroMercantil: false,
+    followUpDays: 30,
+    installDate: "",
+    notes: "",
+  });
 
   const [newClientForm, setNewClientForm] = useState({
     businessName: "",
@@ -395,6 +411,49 @@ export default function HomePage() {
     if (res.ok) {
       await refreshData();
     }
+  }
+
+  function openClientProfile(client, startEditing = false) {
+    const installIso = client.installDate
+      ? new Date(client.installDate).toISOString().slice(0, 10)
+      : "";
+    setProfileForm({
+      businessName: client.businessName || "",
+      contactName: client.contactName || "",
+      phone: client.phone || "",
+      email: client.email || "",
+      serviceType: client.serviceType || "Bot + Mensajería",
+      ispPlatform: client.ispPlatform || "WispHub",
+      hasSmartOlt: Boolean(client.hasSmartOlt),
+      hasRegistroMercantil: Boolean(client.hasRegistroMercantil),
+      followUpDays: client.followUpDays || 30,
+      installDate: installIso,
+      notes: client.notes || "",
+    });
+    setEditingProfile(startEditing);
+    setShowProfileModal(true);
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    if (!selectedClient || !profileForm.businessName.trim() || !profileForm.contactName.trim() || !profileForm.phone.trim()) {
+      return;
+    }
+    await handleUpdateClient({
+      businessName: profileForm.businessName.trim(),
+      contactName: profileForm.contactName.trim(),
+      phone: profileForm.phone.trim(),
+      email: profileForm.email.trim(),
+      serviceType: profileForm.serviceType,
+      ispPlatform: profileForm.ispPlatform,
+      hasSmartOlt: profileForm.hasSmartOlt,
+      hasRegistroMercantil: profileForm.hasRegistroMercantil,
+      followUpDays: Number(profileForm.followUpDays) || 30,
+      installDate: profileForm.installDate || undefined,
+      notes: profileForm.notes,
+    });
+    setNotesDraft(profileForm.notes);
+    setEditingProfile(false);
   }
 
   async function handleScheduleFollowUpStage(stageKey, days) {
@@ -970,6 +1029,15 @@ export default function HomePage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openClientProfile(selectedClient, false)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                      >
+                        <User className="h-3.5 w-3.5 text-indigo-400" />
+                        Ver Perfil
+                      </button>
+
                       {buildWhatsAppUrl(
                         selectedClient.phone,
                         selectedClient.contactName,
@@ -2129,6 +2197,336 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      {/* Client Profile Modal */}
+      {showProfileModal && selectedClient && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#111827] border border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0">
+                  <User className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold text-white">
+                    Perfil de {selectedClient.businessName}
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Ficha completa del cliente, configuración ISP y progreso
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {!editingProfile && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar Perfil
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    setEditingProfile(false);
+                  }}
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {editingProfile ? (
+              <form onSubmit={handleSaveProfile} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Empresa / ISP *
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={profileForm.businessName}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          businessName: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Contacto principal *
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={profileForm.contactName}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          contactName: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Teléfono / WhatsApp *
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={profileForm.phone}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({ ...p, phone: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Correo electrónico
+                    </label>
+                    <input
+                      type="email"
+                      value={profileForm.email}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({ ...p, email: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Plataforma ISP
+                    </label>
+                    <select
+                      value={profileForm.ispPlatform}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          ispPlatform: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    >
+                      {platforms.map((p) => (
+                        <option key={p.id} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Servicio
+                    </label>
+                    <select
+                      value={profileForm.serviceType}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          serviceType: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="Bot + Mensajería">Bot + Mensajería</option>
+                      <option value="Solo Bot IA">Solo Bot IA</option>
+                      <option value="Solo Mensajería">Solo Mensajería</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Fecha de instalación
+                    </label>
+                    <input
+                      type="date"
+                      value={profileForm.installDate}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          installDate: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+                  <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profileForm.hasSmartOlt}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          hasSmartOlt: e.target.checked,
+                        }))
+                      }
+                    />
+                    Usa SmartOLT
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profileForm.hasRegistroMercantil}
+                      onChange={(e) =>
+                        setProfileForm((p) => ({
+                          ...p,
+                          hasRegistroMercantil: e.target.checked,
+                        }))
+                      }
+                    />
+                    Tiene Registro Mercantil
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    Notas del cliente
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={profileForm.notes}
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, notes: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(false)}
+                    className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white cursor-pointer"
+                  >
+                    Guardar Perfil
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  <ProfileField
+                    label="Empresa / ISP"
+                    value={selectedClient.businessName}
+                  />
+                  <ProfileField
+                    label="Contacto principal"
+                    value={selectedClient.contactName}
+                  />
+                  <ProfileField
+                    label="Teléfono / WhatsApp"
+                    value={selectedClient.phone}
+                  />
+                  <ProfileField
+                    label="Correo electrónico"
+                    value={selectedClient.email || "No registrado"}
+                  />
+                  <ProfileField
+                    label="Plataforma ISP"
+                    value={selectedClient.ispPlatform}
+                  />
+                  <ProfileField
+                    label="Servicio contratado"
+                    value={selectedClient.serviceType}
+                  />
+                  <ProfileField
+                    label="SmartOLT"
+                    value={selectedClient.hasSmartOlt ? "Sí utiliza" : "No"}
+                  />
+                  <ProfileField
+                    label="Registro Mercantil (Meta)"
+                    value={
+                      selectedClient.hasRegistroMercantil ? "Sí posee" : "No"
+                    }
+                  />
+                  <ProfileField
+                    label="Fecha de instalación"
+                    value={formatDate(selectedClient.installDate)}
+                  />
+                  <ProfileField
+                    label="Estado y seguimiento"
+                    value={`${
+                      (STATUS_META[selectedClient.status] || STATUS_META.EN_PROCESO)
+                        .label
+                    } · ${currentStageMeta.label}`}
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3.5 text-center">
+                  <div>
+                    <div className="text-xs text-slate-400">Pasos hechos</div>
+                    <div className="text-lg font-bold text-white mt-0.5">
+                      {completedStepsCount}/{totalStepsCount} ({progressPct}%)
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400">Seguimientos</div>
+                    <div className="text-lg font-bold text-white mt-0.5">
+                      {selectedClient.followUps.length}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400">Próx. contacto</div>
+                    <div className="text-sm font-semibold text-amber-300 mt-1">
+                      {selectedClient.nextFollowUpDate
+                        ? formatDate(selectedClient.nextFollowUpDate)
+                        : "Sin programar"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3.5">
+                  <div className="text-xs font-semibold text-slate-400 mb-1">
+                    Notas / Observaciones
+                  </div>
+                  <p className="text-sm text-slate-200 whitespace-pre-wrap">
+                    {selectedClient.notes || "Sin notas registradas."}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileField({ label, value }) {
+  return (
+    <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3">
+      <div className="text-[11px] text-slate-400">{label}</div>
+      <div className="text-sm font-medium text-white mt-0.5 break-words">
+        {value}
+      </div>
     </div>
   );
 }

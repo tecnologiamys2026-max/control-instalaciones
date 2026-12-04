@@ -119,6 +119,9 @@ export async function PATCH(req) {
     if (body.status !== undefined) data.status = String(body.status).trim();
     if (body.followUpStage !== undefined) data.followUpStage = String(body.followUpStage).trim();
     if (body.followUpDays !== undefined) data.followUpDays = Number(body.followUpDays) || 30;
+    if (body.installDate !== undefined && body.installDate) {
+      data.installDate = new Date(body.installDate);
+    }
     if (body.notes !== undefined) data.notes = body.notes ? String(body.notes).trim() : null;
     if (body.nextFollowUpDate !== undefined) {
       data.nextFollowUpDate = body.nextFollowUpDate ? new Date(body.nextFollowUpDate) : null;
